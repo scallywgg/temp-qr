@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Временный QR-код</title>
+<!-- Библиотека генерации QR-кодов (CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+    color: #fff;
+  }
+  .card {
+    background: rgba(255,255,255,0.07);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 20px;
+    padding: 40px;
+    text-align: center;
+    max-width: 420px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+  h1 { font-size: 1.5rem; margin-bottom: 8px; }
+  .subtitle { color: #a8b2d1; font-size: 0.9rem; margin-bottom: 24px; }
+  #qrcode {
+    background: #fff;
+    padding: 16px;
+    border-radius: 12px;
+    display: inline-block;
+    margin-bottom: 16px;
+  }
+  #qrcode img, #qrcode canvas { display: block; }
+  .timer { font-size: 2rem; font-weight: 700; letter-spacing: 2px; margin: 12px 0; }
+  .timer.warning { color: #ffb84d; }
+  .timer.expired { color: #ff5c5c; }
+  .progress {
+    height: 6px; background: rgba(255,255,255,0.15);
+    border-radius: 3px; overflow: hidden; margin-bottom: 20px;
+  }
+  .progress-bar {
+    height: 100%; background: linear-gradient(90deg, #4facfe, #00f2fe);
+    width: 100%; transition: width 1s linear;
+  }
+  .token {
+    font-family: monospace; font-size: 0.75rem;
+    color: #7f8fa6; word-break: break-all; margin-bottom: 20px;
+  }
+  button {
+    background: linear-gradient(90deg, #4facfe, #00f2fe);
+    color: #0f3460; font-weight: 700; font-size: 1rem;
+    border: none; border-radius: 10px;
+    padding: 14px 32px; cursor: pointer;
+    transition: transform 0.15s, opacity 0.15s;
+  }
+  button:hover { transform: translateY(-2px); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .expired-box { display: none; }
+  .expired-box .big { font-size: 3rem; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>&#9889; Временный QR-код</h1>
+  <p class="subtitle">Код действителен ограниченное время</p>
+
+  <div id="active-area">
+    <div id="qrcode"></div>
+    <div class="timer" id="timer">--:--</div>
+    <div class="progress"><div class="progress-bar" id="bar"></div></div>
+    <div class="token" id="token"></div>
+    <button id="regen" onclick="generate()">Обновить код</button>
+  </div>
+
+  <div id="expired-area" class="expired-box">
+    <div class="big">&#9208;</div>
+    <p class="subtitle">QR-код истёк и больше недействителен.</p>
+    <button onclick="generate()">Сгенерировать новый</button>
+  </div>
+</div>
+
+<script>
+const LIFETIME = 5 * 60; // время жизни кода в секундах
+let endTime = null;
+let tickId = null;
+
+function randomToken() {
+  // Метка времени + случайная строка — уникальный одноразовый "пропуск"
+  const ts = Date.now().toString(36);
+  const rnd = Math.random().toString(36).substring(2, 10);
+  return 'TEMP-' + ts + '-' + rnd;
+}
+
+function generate() {
+  const token = randomToken();
+  const payload = 'https://example.com/ticket?t=' + token + '&exp=' + (Date.now() + LIFETIME * 1000);
+  document.getElementById('token').textContent = 'ID: ' + token;
+
+  // Рисуем QR
+  const box = document.getElementById('qrcode');
+  box.innerHTML = '';
+  new QRCode(box, {
+    text: payload,
+    width: 220,
+    height: 220,
+    colorDark: '#16213e',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.M
+  });
+
+  // Запускаем отсчёт
+  endTime = Date.now() + LIFETIME * 1000;
+  document.getElementById('active-area').style.display = 'block';
+  document.getElementById('expired-area').style.display = 'none';
+  clearInterval(tickId);
+  tickId = setInterval(tick, 250);
+  tick();
+}
+
+function tick() {
+  const left = Math.max(0, endTime - Date.now());
+  const total = LIFETIME * 1000;
+  const m = Math.floor(left / 60000);
+  const s = Math.floor(left % 60000 / 1000);
+  const timer = document.getElementById('timer');
+  timer.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  timer.className = 'timer' + (left < 30000 ? ' warning' : '');
+  document.getElementById('bar').style.width = (left / total * 100) + '%';
+
+  if (left <= 0) {
+    clearInterval(tickId);
+    document.getElementById('active-area').style.display = 'none';
+    document.getElementById('expired-area').style.display = 'block';
+  }
+}
+
+generate();
+</script>
+</body>
+</html>
